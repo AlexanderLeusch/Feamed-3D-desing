@@ -72,7 +72,7 @@
         <div class="heist-go"><button type="button" class="drv" data-do="start"${dis}>Play without a name</button></div>`;
     }
     const first = box.querySelector(state.name ? '.btn' : '#whoName');
-    if (first && !state.busy) first.focus({ preventScroll: true });
+    if (first && !state.busy && !matchMedia('(pointer: coarse)').matches) first.focus({ preventScroll: true });
     drawBoard();
   }
   // ### Draws the heist leaderboard: the top five, and the driver's own row when it is further down (Core.heistRows, as on
@@ -238,5 +238,42 @@
     else if (b.dataset.do === 'other') other();
   });
   box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'whoName' && !state.busy){ e.preventDefault(); takeName(); } });
+  // Keep the outer document in full screen across the change of rooms.
+  const expand = $('expandGame'), install = $('installGame'), guide = $('installGuide');
+  const standalone = matchMedia('(display-mode: standalone)');
+  let promptEvent = null;
+  function phoneActions(){
+    const installed = standalone.matches || navigator.standalone === true;
+    expand.hidden = installed || !document.fullscreenEnabled || !document.documentElement.requestFullscreen;
+    expand.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+    install.hidden = installed;
+    if (installed) guide.hidden = true;
+  }
+  document.addEventListener('fullscreenchange', phoneActions);
+  standalone.addEventListener?.('change', phoneActions);
+  expand.addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      $('phoneTip').textContent = 'Full screen is unavailable. You can still play in the browser.';
+    }
+  });
+  addEventListener('beforeinstallprompt', e => {
+    if (!matchMedia('(any-pointer: coarse)').matches) return;
+    e.preventDefault();
+    promptEvent = e;
+  });
+  install.addEventListener('click', async () => {
+    if (promptEvent){
+      const request = promptEvent;
+      promptEvent = null;
+      try { await request.prompt(); return; } catch { /* show manual steps */ }
+    }
+    guide.hidden = !guide.hidden;
+    install.setAttribute('aria-expanded', String(!guide.hidden));
+  });
+  addEventListener('appinstalled', () => { install.hidden = guide.hidden = true; promptEvent = null; });
+  phoneActions();
   init();
 })();

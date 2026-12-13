@@ -9,6 +9,9 @@
 <title>Framed: One Night in Lisbon · The whole night</title>
 <meta name="description" content="The whole night: break out of Cell Block D, then the police chase through Lisbon, with one driver name and one time.">
 <meta name="theme-color" content="#070e19">
+<meta name="apple-mobile-web-app-title" content="Framed">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="../start/manifest.json">
 <link rel="apple-touch-icon" href="../start/framed-192.png">
 <link rel="icon" href="../start/framed-192.png">
@@ -28,6 +31,12 @@
   <section class="heist-who" aria-labelledby="whoTitle">
     <div class="m-label" id="whoTitle"><span>01</span>Driver · your name on the leaderboard, in both rooms</div>
     <div id="whoBox"><p class="heist-wait">One moment…</p></div>
+    <div class="phone-tools">
+      <button type="button" id="expandGame" hidden>Full screen</button>
+      <button type="button" id="installGame" aria-controls="installGuide" aria-expanded="false">Add to Home Screen</button>
+      <p id="installGuide" hidden>On iPhone, open this page in Safari and choose Share → Add to Home Screen. On Android, open the browser menu and choose Install app or Add to Home screen. Keep your internet connection on to play.</p>
+      <p id="phoneTip" role="status"><span>Turn your phone sideways for a wider view.</span></p>
+    </div>
     <!-- the whole game is loaded behind this page; the bar says how far it is (heist.js) -->
     <div class="heist-load" id="load" hidden>
       <progress id="loadBar" max="100" value="0" aria-labelledby="loadText"></progress>
