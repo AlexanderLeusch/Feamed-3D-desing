@@ -37,7 +37,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));   // then s
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = .96;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;   // filtered with each light's shadow.radius: as soft, and cheaper per pixel
 // ### Nothing in the room moves most of the time, so the shadow maps are only redrawn for the frames in which something
@@ -425,7 +425,7 @@ const tileRelief = (() => {
 function tileMat(w, h = TILE_H){
   const map = tileTex(), mk = (img, aniso) => { const t = new THREE.CanvasTexture(img); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.repeat.set(w / 1.2, h / 1.2); return t; };
   map.repeat.set(w / 1.8, h / 1.8);
-  return new THREE.MeshStandardMaterial({ map, normalMap: mk(tileRelief.normal, ANISO), roughnessMap: mk(tileRelief.gloss, Math.min(ANISO, 4)), roughness: 1, metalness: 0 });
+  return new THREE.MeshStandardMaterial({ map, color:0x669799, normalMap: mk(tileRelief.normal, ANISO), roughnessMap: mk(tileRelief.gloss, Math.min(ANISO, 4)), roughness:.74, metalness: .035 });
 }
 // ### The stall's panels paint their whole coat themselves now (see panelMaterial). The shared picture they used to stretch
 // ### over every panel took this many of the room's random numbers; they are still drawn, so every texture after it keeps
@@ -1148,6 +1148,13 @@ function stained(m, tex, v0, v1){
     Object.assign(sh.uniforms, u);
     sh.vertexShader = 'uniform vec2 stainV;\nvarying vec2 vStainUv;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vStainUv = vec2(uv.x, stainV.x + uv.y * stainV.y);');
     sh.fragmentShader = 'uniform sampler2D stainMap;\nvarying vec2 vStainUv;\n' + sh.fragmentShader
+      .replace('#include <tonemapping_fragment>', `
+        // Ceiling bounce falls off around the corners and below the skirting.
+        float sideGap = min(vStainUv.x,1.-vStainUv.x);
+        float ceiling = smoothstep(.58,1.,vStainUv.y);
+        float shade = (.44+.56*smoothstep(.0,.14,sideGap))*(.36+.64*smoothstep(.0,.12,vStainUv.y));
+        gl_FragColor.rgb *= mix(vec3(.82,.92,.92),vec3(.28,.35,.37),ceiling)*shade;
+        #include <tonemapping_fragment>`)
       .replace('#include <map_fragment>', '#include <map_fragment>\n  vec4 stainC = sRGBToLinear(texture2D(stainMap, vStainUv));\n  diffuseColor.rgb = mix(diffuseColor.rgb, stainC.rgb, stainC.a);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.95, stainC.a);');
   };
@@ -1205,7 +1212,7 @@ function wallStains(len, runs = [], corners = [true, true]){
   // the scanned concrete: one picture covers 2 m of floor (the shape's uv are metres), brightened to the room's grey
   const fm = new THREE.MeshStandardMaterial({ map: SCAN('floor-concrete-color.jpg', true, .5, .5), normalMap: SCAN('floor-concrete-normal.jpg', false, .5, .5),
     roughnessMap: SCAN('floor-concrete-rough.jpg', false, .5, .5, 4), roughness: .95, envMapIntensity: .5 });
-  fm.color.setRGB(1.75, 1.85, 1.9);
+  fm.color.setRGB(.96,1.14,1.23);
   // ### Dark, polished concrete beside the drain and basins. Use the actual floor coordinates
   // ### so the damp margin stays still in the mirror and never changes the footstep regions.
   fm.onBeforeCompile = shader => {
@@ -1224,7 +1231,13 @@ function wallStains(len, runs = [], corners = [true, true]){
         diffuseColor.rgb *= (1.0 - .34*damp) * mix(.58,1.0,smoothstep(.0,.32,wallGap));
         // A feathered stripe of cold corridor light through the inspection glass.
         float spill = exp(-1.6*pow(abs(p.y-1.6),2.0)) * (1.0-smoothstep(.12,.58,abs(p.x+.12*(3.0-p.y))));
-        diffuseColor.rgb += vec3(.018,.062,.105)*spill;`);
+        diffuseColor.rgb += vec3(.018,.062,.105)*spill;
+        // Project the barred yard window with the same slope as the visible shafts.
+        float run = p.y+3.;
+        float aperture = p.x-.4+.43*run;
+        float stripes = smoothstep(.015,.05,abs(fract(aperture/.18+.5)-.5)*.18);
+        float pool = (1.-smoothstep(.37,.56,abs(aperture)))*(1.-smoothstep(.12,.33,abs(2.3-.64*run)));
+        totalEmissiveRadiance += vec3(.046,.245,.37)*pool*(.16+.84*stripes);`);
   };
   const fl = new THREE.Mesh(new THREE.ShapeGeometry(fs), fm);
   fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; room.add(fl);
@@ -1248,12 +1261,12 @@ for (const x of [-3, -1, 1, 3]) box(.06, .12, .1, M.dullSteel, x, 2.78, -2.9);
 
 // Lights: the caged tube in the middle (an old warm-white tube), a lamp over the stall, corridor light through the window
 // and two red emergency lamps (below)
-const hemi = new THREE.HemisphereLight(0x89bacc, 0x281e1b, .32); room.add(hemi);
-const mainLight = new THREE.SpotLight(0xffe6c8, 3.2, 14, 1.3, .65, 1.6);
+const hemi = new THREE.HemisphereLight(0x65b5c7, 0x302329, .26); room.add(hemi);
+const mainLight = new THREE.SpotLight(0xffc087, 2.12, 12, 1.18, .79, 1.68);
 mainLight.position.set(-.6, 2.86, .3); mainLight.target.position.set(-.6, 0, .3);
 mainLight.castShadow = true; mainLight.shadow.mapSize.set(COARSE ? 1024 : 2048, COARSE ? 1024 : 2048); mainLight.shadow.bias = -.0005; mainLight.shadow.radius = 4;
 room.add(mainLight, mainLight.target);
-const stallLight = new THREE.SpotLight(0xffb779, 2.1, 7, .95, .7, 1.8);
+const stallLight = new THREE.SpotLight(0xff974d, 1.66, 7, .95, .7, 1.8);
 stallLight.position.set(2.75, 2.86, -1.8); stallLight.target.position.set(2.75, 0, -1.9);
 stallLight.castShadow = true; stallLight.shadow.mapSize.set(COARSE ? 512 : 1024, COARSE ? 512 : 1024); stallLight.shadow.bias = -.0008; stallLight.shadow.radius = 3;
 room.add(stallLight, stallLight.target);
@@ -1384,7 +1397,13 @@ function redLamp(x, y, z, ry, intensity, reach, aim){
   // the wire cage over the glass: three hoops and a ring
   for (const rz of [0, Math.PI / 3, -Math.PI / 3]) part(new THREE.TorusGeometry(.068, .0035, 4, 12, Math.PI), M.dullSteel, 0, 0, .045, Math.PI / 2, rz).rotation.order = 'ZXY';
   part(new THREE.TorusGeometry(.07, .004, 4, 18), M.dullSteel, 0, 0, .075);
-  const glow = new THREE.Sprite(glowMat); glow.position.set(0, 0, .08); glow.scale.setScalar(.55); g.add(glow);
+  const glow = new THREE.Sprite(glowMat); glow.position.set(0, 0, .13); glow.scale.setScalar(1.04); g.add(glow);
+  if (intensity){
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(2.15,1.43),new THREE.MeshBasicMaterial({
+      map:glowTex,color:0xff1606,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true
+    }));
+    halo.position.set(0,0,.006); g.add(halo); RED_WASHES.push(halo.material);
+  }
   if (!intensity){   // no light: a soft red wash on the wall round the lamp
     const wash = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.6), new THREE.MeshBasicMaterial({ map: glowTex, color: 0x9a3a2a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
     wash.position.set(0, -.15, .004); g.add(wash); RED_WASHES.push(wash.material);
@@ -3661,7 +3680,41 @@ function buildDispenser(wx, cy, cz, T){
     const X = .4, Y = 2.3, Z = -D / 2, w = .9, h = .46;
     const wire = canvasTex(256, 128, (g, cw, ch) => { g.fillStyle = '#c7d4dc'; g.fillRect(0, 0, cw, ch); g.strokeStyle = 'rgba(40,46,50,.55)'; g.lineWidth = 1.5; for (let i = 0; i <= cw; i += 16){ g.beginPath(); g.moveTo(i, 0); g.lineTo(i, ch); g.stroke(); } for (let j = 0; j <= ch; j += 16){ g.beginPath(); g.moveTo(0, j); g.lineTo(cw, j); g.stroke(); } grime(g, cw, ch, 10, 'rgba(70,60,40,.3)', 40, true); });
     const glass = M.frost.clone(); glass.map = wire; glass.emissiveMap = wire;
+    glass.emissive.setRGB(.12,.63,1.12);
     plane(w, h, glass, X, Y, Z + .01);
+    // ### Cold yard light enters through the bars. Shear the shaft into window space
+    // ### and integrate along the viewing ray, keeping the bar shadows aligned with the floor.
+    const yard = new THREE.SpotLight(0x63cdfd,2.7,7,.95,.84,1.55);
+    yard.position.set(X,Y,Z+.15); yard.target.position.set(-1.15,.02,.6);
+    room.add(yard,yard.target);
+    const haze = new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.ShaderMaterial({
+      transparent:true,depthWrite:false,side:THREE.BackSide,blending:THREE.AdditiveBlending,
+      vertexShader:`
+        varying vec3 world;
+        void main(){
+          float t=(position.z+.5)*3.95;
+          world=vec3(.4+position.x*.9-.43*t,2.3+position.y*.46-.64*t,-2.98+t);
+          gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+        }`,
+      fragmentShader:`
+        varying vec3 world;
+        void main(){
+          vec3 ray=normalize(world-cameraPosition);
+          vec3 skew=vec3(ray.x+.43*ray.z,ray.y+.64*ray.z,ray.z);
+          float t=world.z+2.98;
+          vec3 end=vec3(world.x-.4+.43*t,world.y-2.3+.64*t,t);
+          vec3 travel=(end+mix(vec3(-.45,-.23,-3.95),vec3(.45,.23,0.),step(vec3(0.),skew)))/(skew+vec3(.000001));
+          float len=clamp(min(min(travel.x,travel.y),travel.z),0.,distance(cameraPosition,world));
+          float density=0.;
+          for(int i=0;i<8;i++){
+            vec3 p=end-skew*(float(i)+.5)*len/8.;
+            float bar=smoothstep(.008,.028,abs(fract(p.x/.18+.5)-.5)*.18);
+            density+=bar*(1.-smoothstep(0.,3.93,p.z))*(1.-smoothstep(.15,.23,abs(p.y)));
+          }
+          gl_FragColor=vec4(vec3(.11,.54,.79)*density*len*.067,1.);
+        }`
+    }));
+    haze.frustumCulled=false; haze.renderOrder=3; haze.raycast=()=>{}; room.add(haze);
     for (const [bw, bh, dx, dy] of [[w + .1, .05, 0, h / 2 + .025], [w + .1, .05, 0, -h / 2 - .025], [.05, h + .1, -w / 2 - .025, 0], [.05, h + .1, w / 2 + .025, 0]]) box(bw, bh, .07, M.dullSteel, X + dx, Y + dy, Z + .035);
     for (let i = 0; i < 5; i++) cyl(.012, .012, h, M.steel, X - w / 2 + w * (i + .5) / 5, Y, Z + .05, 8);
     box(w + .14, .03, .1, M.dullSteel, X, Y - h / 2 - .06, Z + .05);   // the sill
