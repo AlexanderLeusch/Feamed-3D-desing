@@ -696,3 +696,34 @@ body.start{overflow:auto;touch-action:auto;user-select:auto;-webkit-user-select:
   .peek{transform:none}
   .peek-lines span{white-space:normal}
 }
+
+/* Use the actual Baixa street view behind the launch screens. */
+body.start:not(.playing){
+  background:linear-gradient(105deg,rgba(5,11,22,.96),rgba(6,13,25,.75) 53%,rgba(7,14,25,.57)),
+    url(../start/baixa.jpg) center/cover no-repeat fixed,#070e19;
+}
+@media (pointer:coarse),(max-width:900px){
+  body.start:not(.playing){
+    background:linear-gradient(180deg,rgba(7,14,25,.56),#070e19 315px),
+      url(../start/baixa.jpg) center top/max(100%,570px) auto no-repeat,#070e19;
+  }
+  .start .start-wrap{
+    min-height:100svh;gap:20px;align-content:start;
+    padding:max(24px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right))
+      max(32px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+  }
+  .start .start-head{gap:12px;text-shadow:0 2px 14px #040915}
+  .start .start-head .m-logo{font-size:clamp(48px,16vw,84px)}
+  .start .start-head p{font-size:15px;line-height:1.45;color:#e3eaf3}
+  .start .start-wrap>*{min-width:0}
+  .start .start-foot a{display:inline-flex;align-items:center;min-height:44px}
+  .start input:not([type=checkbox]),.card input[type=text]{font-size:16px;min-height:44px;min-width:0}
+  .start button,.start .btn,.gfx button{min-height:44px}
+  .gfx{flex-wrap:wrap}
+  .card{max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overscroll-behavior:contain}
+}
+@media (max-height:520px) and (orientation:landscape){
+  .start .start-wrap{padding-block:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-bottom));gap:14px 24px}
+  .start .start-head .m-logo{font-size:54px}
+  .start .start-head p{font-size:14px}
+}
