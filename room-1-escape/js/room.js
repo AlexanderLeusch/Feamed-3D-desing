@@ -1223,7 +1223,7 @@ function wallStains(len, runs = [], corners = [true, true]){
         float wallGap = min(4.0-abs(p.x),3.0-abs(p.y));
         diffuseColor.rgb *= (1.0 - .34*damp) * mix(.58,1.0,smoothstep(.0,.32,wallGap));
         // A feathered stripe of cold corridor light through the inspection glass.
-        float spill = exp(-1.6*pow(abs(p.z-1.6),2.0)) * (1.0-smoothstep(.12,.58,abs(p.x+.12*(3.0-p.y))));
+        float spill = exp(-1.6*pow(abs(p.y-1.6),2.0)) * (1.0-smoothstep(.12,.58,abs(p.x+.12*(3.0-p.y))));
         diffuseColor.rgb += vec3(.018,.062,.105)*spill;`);
   };
   const fl = new THREE.Mesh(new THREE.ShapeGeometry(fs), fm);
