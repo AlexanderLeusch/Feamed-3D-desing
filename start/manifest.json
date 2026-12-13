@@ -1,5 +1,7 @@
 {
-  "name": "Framed ? One Night in Lisbon",
+  "name": "Framed – One Night in Lisbon",
+  "lang": "en",
+  "categories": ["games"],
   "short_name": "Framed",
   "id": "../",
   "scope": "../",

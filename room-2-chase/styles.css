@@ -390,6 +390,8 @@ kbd{font-family:var(--f-mono);font-size:12px;color:var(--ink);background:rgba(25
   .radio-tag{display:none}
 }
 @media (pointer:coarse){
+  body:has(#overlay.menu:not([hidden])) #touch{display:none}
+  .pad, .icon-btn{-webkit-touch-callout:none;touch-action:none}
   #touch{display:flex}
   #hud{padding-bottom:calc(136px + env(safe-area-inset-bottom,0px))}
   #radar{width:132px;height:132px}
