@@ -435,6 +435,17 @@ kbd{font-family:var(--f-mono);font-size:12px;color:var(--ink);background:rgba(25
   .nos .dmg-label,.ntrack,.nos-key{display:none}
   #touch .grp{gap:8px}
 }
+/* Keep the auxiliary controls over the pedals, clear of the speedometer. */
+@media (pointer:coarse) and (max-height:480px) and (orientation:landscape),
+       (pointer:coarse) and (max-width:380px) and (orientation:portrait){
+  #touch .grp:last-child{display:grid;grid-template-columns:repeat(2,auto);justify-items:center}
+  #touch .pad.nitro,#touch .pad.look{align-self:end}
+}
+@media (pointer:coarse) and (max-height:480px) and (max-width:680px) and (orientation:landscape){
+  .dash{right:max(16px,env(safe-area-inset-right));bottom:auto;top:calc(59px + env(safe-area-inset-top))}
+  .dash .gauge{width:58px;height:58px}
+  .radar-wrap{left:max(16px,env(safe-area-inset-left));bottom:auto;top:calc(59px + env(safe-area-inset-top))}
+}
 @media (pointer:fine){.touch-only{display:none}}
 @media (prefers-reduced-motion:reduce){
   .card,.dash.hit{animation:none}
