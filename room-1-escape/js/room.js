@@ -1237,7 +1237,18 @@ function wallStains(len, runs = [], corners = [true, true]){
         float aperture = p.x-.4+.43*run;
         float stripes = smoothstep(.015,.05,abs(fract(aperture/.18+.5)-.5)*.18);
         float pool = (1.-smoothstep(.37,.56,abs(aperture)))*(1.-smoothstep(.12,.33,abs(2.3-.64*run)));
-        totalEmissiveRadiance += vec3(.046,.245,.37)*pool*(.16+.84*stripes);`);
+        totalEmissiveRadiance += vec3(.046,.245,.37)*pool*(.16+.84*stripes);
+        // Intersect the reflected viewing ray with the north wall. The two
+        // streaks follow the eye across the floor, broken up by concrete grain.
+        vec2 ray = p-cameraPosition.xz;
+        float travel = (p.y+3.)/max(.04,-ray.y);
+        vec2 wall = vec2(p.x+travel*ray.x,cameraPosition.y*travel);
+        wall += (texture2D(normalMap,vUv).rg-.5)*vec2(.72,2.1);
+        float film = (.22+.78*damp)*(.5+.5*grit)*step(ray.y,-.04);
+        vec2 pane = (wall-vec2(.4,2.3))*vec2(1.9,.85);
+        vec2 alarm = (wall-vec2(2.2,2.45))*vec2(4.6,.89);
+        totalEmissiveRadiance += film*(vec3(.11,.43,.63)*exp(-dot(pane,pane))+
+          vec3(1.,.049,.009)*exp(-dot(alarm,alarm)));`);
   };
   const fl = new THREE.Mesh(new THREE.ShapeGeometry(fs), fm);
   fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; room.add(fl);
@@ -1392,6 +1403,14 @@ function redLamp(x, y, z, ry, intensity, reach, aim){
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; room.add(g);
   const part = (geo, mat, px, py, pz, rx = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.rotation.set(rx, 0, rz); m.receiveShadow = true; g.add(m); return m; };
   part(new THREE.BoxGeometry(.16, .16, .025), M.dullSteel, 0, 0, .0125);
+  for (const sx of [-1,1]) for (const sy of [-1,1]){
+    part(new THREE.CylinderGeometry(.008,.008,.006,6),M.dullSteel,sx*.066,sy*.066,.028,Math.PI/2);
+  }
+  // Ribbed red lens inside the steel guard.
+  for (let k=1;k<=5;k++){
+    const r=.058*Math.cos(k*.23);
+    part(new THREE.TorusGeometry(r,.0022,5,24),redGlass,0,0,.045+.058*Math.sin(k*.23));
+  }
   part(new THREE.CylinderGeometry(.068, .072, .02, 20), M.dullSteel, 0, 0, .035, Math.PI / 2);
   part(new THREE.SphereGeometry(.058, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), redGlass, 0, 0, .045, Math.PI / 2);
   // the wire cage over the glass: three hoops and a ring
