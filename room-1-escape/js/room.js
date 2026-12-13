@@ -1206,6 +1206,26 @@ function wallStains(len, runs = [], corners = [true, true]){
   const fm = new THREE.MeshStandardMaterial({ map: SCAN('floor-concrete-color.jpg', true, .5, .5), normalMap: SCAN('floor-concrete-normal.jpg', false, .5, .5),
     roughnessMap: SCAN('floor-concrete-rough.jpg', false, .5, .5, 4), roughness: .95, envMapIntensity: .5 });
   fm.color.setRGB(1.75, 1.85, 1.9);
+  // ### Dark, polished concrete beside the drain and basins. Use the actual floor coordinates
+  // ### so the damp margin stays still in the mirror and never changes the footstep regions.
+  fm.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec2 floorXZ;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n floorXZ = vec2(position.x, -position.y);');
+    shader.fragmentShader = 'varying vec2 floorXZ;\n' + shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        vec2 p = floorXZ;
+        float drain = length((p - vec2(-.25,.75)) * vec2(.8,1.0));
+        float sink = length((p - vec2(-3.2,.55)) * vec2(1.3,1.8));
+        float mop = length((p - vec2(3.35,1.0)) * vec2(1.0,.62));
+        float grit = texture2D(roughnessMap, vUv * .46).g;
+        float damp = 1.0 - smoothstep(.49,1.24,min(min(drain,sink),mop) + .62*(grit-.5));
+        roughnessFactor = mix(roughnessFactor, .16 + .14 * grit, damp);
+        float wallGap = min(4.0-abs(p.x),3.0-abs(p.y));
+        diffuseColor.rgb *= (1.0 - .34*damp) * mix(.58,1.0,smoothstep(.0,.32,wallGap));
+        // A feathered stripe of cold corridor light through the inspection glass.
+        float spill = exp(-1.6*pow(abs(p.y-1.6),2.0)) * (1.0-smoothstep(.12,.58,abs(p.x+.12*(3.0-p.y))));
+        diffuseColor.rgb += vec3(.018,.062,.105)*spill;`);
+  };
   const fl = new THREE.Mesh(new THREE.ShapeGeometry(fs), fm);
   fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; room.add(fl);
 }
@@ -1228,16 +1248,16 @@ for (const x of [-3, -1, 1, 3]) box(.06, .12, .1, M.dullSteel, x, 2.78, -2.9);
 
 // Lights: the caged tube in the middle (an old warm-white tube), a lamp over the stall, corridor light through the window
 // and two red emergency lamps (below)
-const hemi = new THREE.HemisphereLight(0xb4a292, 0x1e1410, .3); room.add(hemi);
-const mainLight = new THREE.SpotLight(0xffdcbc, 3.2, 14, 1.3, .65, 1.6);
+const hemi = new THREE.HemisphereLight(0x89bacc, 0x281e1b, .32); room.add(hemi);
+const mainLight = new THREE.SpotLight(0xffe6c8, 3.2, 14, 1.3, .65, 1.6);
 mainLight.position.set(-.6, 2.86, .3); mainLight.target.position.set(-.6, 0, .3);
 mainLight.castShadow = true; mainLight.shadow.mapSize.set(COARSE ? 1024 : 2048, COARSE ? 1024 : 2048); mainLight.shadow.bias = -.0005; mainLight.shadow.radius = 4;
 room.add(mainLight, mainLight.target);
-const stallLight = new THREE.SpotLight(0xffd6a6, 2.1, 7, .95, .7, 1.8);
+const stallLight = new THREE.SpotLight(0xffb779, 2.1, 7, .95, .7, 1.8);
 stallLight.position.set(2.75, 2.86, -1.8); stallLight.target.position.set(2.75, 0, -1.9);
 stallLight.castShadow = true; stallLight.shadow.mapSize.set(COARSE ? 512 : 1024, COARSE ? 512 : 1024); stallLight.shadow.bias = -.0008; stallLight.shadow.radius = 3;
 room.add(stallLight, stallLight.target);
-const windowLight = new THREE.SpotLight(0x9cc4ff, .9, 8, .5, .8, 1.5);
+const windowLight = new THREE.SpotLight(0x68ceff, .9, 8, .58, .72, 1.5);
 windowLight.position.set(0, 1.7, 3.3); windowLight.target.position.set(0, .6, 0); room.add(windowLight, windowLight.target);
 // ### The two fluorescent lamps are built like real ones. The fitting is Poly Haven's scanned "Mounted Fluorescent
 // ### Lights" batten (painted sheet steel with its lampholders, models/fluorescent-fitting.glb, CC0); a plain box stands

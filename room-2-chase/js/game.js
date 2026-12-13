@@ -48,7 +48,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 const ANISO = renderer.capabilities.getMaxAnisotropy();
 
-const FOG = 0x1d2142;   // night haze, the same night as room 1 (about 02:30)
+const FOG = 0x172338;   // night haze, the same night as room 1 (about 02:30)
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(FOG, 0.0031);
 renderer.setClearColor(FOG);
@@ -56,11 +56,71 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 1000);
 
 // ### The night sky: a gradient from the haze at the horizon to near black overhead. dawn (0 at night) adds the first light of
 // ### the morning for the finale: a warm glow low in the east-south-east that fades upwards.
+// ### A tiled cloud deck built once. Independent integer noise leaves all game random streams alone.
+// ### Mipmaps filter the shrinking wisps near the horizon, including in the river reflection.
+function cloudDeck(){
+  const n = 512, data = new Uint8Array(n*n*4);
+  let seed = 1933;
+  for (let cells = 4, weight = 112; cells <= 256; cells *= 2, weight *= .57){
+    const grid = new Float32Array(cells*cells);
+    for (let i=0; i<grid.length; i++){
+      seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
+      grid[i] = seed / 4294967296;
+    }
+    const at = (x,y) => grid[(y % cells)*cells + x % cells];
+    const fade = a => a*a*(3-2*a);
+    for (let y=0; y<n; y++){
+      const v=y*cells/n, j=Math.floor(v), b=fade(v-j);
+      for (let x=0; x<n; x++){
+        const u=x*cells/n, i=Math.floor(u), a=fade(u-i);
+        const lo=at(i,j)*(1-a)+at(i+1,j)*a, hi=at(i,j+1)*(1-a)+at(i+1,j+1)*a;
+        data[4*(y*n+x)] += Math.floor(weight*(lo*(1-b)+hi*b));
+      }
+    }
+  }
+  const tex = new THREE.DataTexture(data,n,n,THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+const SUN_NIGHT = Object.freeze([-90, 60, -40]), SUN_OFF = SUN_NIGHT.slice();
+// ### Share the light scattering between the dome, the car environment and the Tagus.
+const atmosphere = `
+  uniform sampler2D clouds;
+  vec3 skyAt(vec3 r){
+    float t = max(r.y,0.0);
+    float east = pow(max(dot(r,dawnDir),0.0),5.0);
+    float rise = dawn * (.16+.84*east) * (1.0-smoothstep(.02,.52,t));
+    vec3 c = mix(horizon,mid,smoothstep(.015,.26,t));
+    c = mix(c,top,smoothstep(.23,.82,t)) + dawnCol*rise;
+    vec2 uv = r.xz * vec2(.084,.128)/(t+.075);
+    float density = texture2D(clouds,uv).r;
+    float cover = smoothstep(.42,.64,density)*smoothstep(.015,.17,t);
+    float rim = max(0.0,density-texture2D(clouds,uv+.009*dawnDir.xz).r);
+    float m = max(0.0,dot(r,moonDir));
+    vec3 silver = vec3(.52,.78,1.0)*(1.0-dawn);
+    c += silver*(.09*pow(m,16.0)+.38*pow(m,440.0)+1.8*smoothstep(.99984,.99992,m));
+    vec3 mist = mix(mid,horizon,.28) * (.48+.6*density);
+    mist += dawnCol * rise * (.36+4.0*rim) + silver * pow(m,9.0)*(.05+rim);
+    return mix(c,mist,.88*cover);
+  }
+`;
 const skyMat = new THREE.ShaderMaterial({
-  uniforms: { top: { value: C(0x03050f) }, mid: { value: C(0x111735) }, horizon: { value: C(0x463352) }, fogc: { value: C(FOG) },
+  uniforms: { clouds: { value: cloudDeck() }, moonDir: { value: new THREE.Vector3(...SUN_NIGHT).normalize() }, top: { value: C(0x03050f) }, mid: { value: C(0x0b1c39) }, horizon: { value: C(0x542e48) }, fogc: { value: C(FOG) },
     dawn: { value: 0 }, dawnCol: { value: C(0xff9a5a) }, dawnDir: { value: new THREE.Vector3(0.75, 0.04, 0.66).normalize() } },
   vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 horizon; uniform vec3 fogc; uniform float dawn; uniform vec3 dawnCol; uniform vec3 dawnDir; varying vec3 vP; void main(){ float t = vP.y; vec3 c = mix(horizon, mid, smoothstep(0.02, 0.22, t)); c = mix(c, top, smoothstep(0.22, 0.75, t)); float g = pow(max(dot(normalize(vP), dawnDir), 0.0), 4.0); c += dawn * dawnCol * (0.15 + 0.85 * g) * (1.0 - smoothstep(-0.02, 0.45, t)); c = mix(fogc, c, smoothstep(-0.03, 0.06, t)); gl_FragColor = linearToOutputTexel(vec4(c, 1.0)); }',
+  fragmentShader: `
+    uniform vec3 top, mid, horizon, fogc, dawnCol, dawnDir, moonDir;
+    uniform float dawn;
+    varying vec3 vP;
+    ${atmosphere}
+    void main(){
+      vec3 r = normalize(vP);
+      vec3 c = mix(fogc,skyAt(r),smoothstep(-.03,.07,r.y));
+      gl_FragColor = linearToOutputTexel(vec4(c,1.0));
+    }`,
   side: THREE.BackSide, depthWrite: false, fog: false
 });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(700, 24, 16), skyMat);
@@ -110,8 +170,8 @@ scene.add(sun, sun.target);
 // ### The first light of the morning, only for the finale over the bridge. 0 is the night of the game, 1 the moment before the sun
 // ### comes up: the sky turns a deep blue with a warm glow in the east, the haze lifts and warms, and the light grows softly.
 // ### Kept faint on purpose: it is the very beginning of the sunrise, not the day.
-const NIGHT = { top: C(0x03050f), mid: C(0x111735), horizon: C(0x463352), fog: C(FOG), hemiSky: C(0x6f7cc8), hemiGround: C(0x1b1b28), hemiI: 0.52, sunC: C(0xaabfff), sunI: 0.42 };
-const DAWN = { top: C(0x0d1838), mid: C(0x34477e), horizon: C(0xc98a7a), fog: C(0x6c6280), hemiSky: C(0xa7b4e6), hemiGround: C(0x3a3036), hemiI: 0.85, sunC: C(0xffc49a), sunI: 0.8 };
+const NIGHT = { top: C(0x03050f), mid: C(0x0b1c39), horizon: C(0x542e48), fog: C(FOG), hemiSky: C(0x6f7cc8), hemiGround: C(0x1b1b28), hemiI: 0.52, sunC: C(0xaabfff), sunI: 0.42 };
+const DAWN = { top: C(0x0d1838), mid: C(0x394780), horizon: C(0xf47d64), fog: C(0x6c6280), hemiSky: C(0xa7b4e6), hemiGround: C(0x3a3036), hemiI: 0.85, sunC: C(0xffc49a), sunI: 0.8 };
 let dawn = 0;
 function setDawn(a){
   dawn = a;
@@ -121,7 +181,6 @@ function setDawn(a){
   mix('hemiSky', hemi.color); mix('hemiGround', hemi.groundColor); hemi.intensity = NIGHT.hemiI + (DAWN.hemiI - NIGHT.hemiI) * a;
   mix('sunC', sun.color); sun.intensity = NIGHT.sunI + (DAWN.sunI - NIGHT.sunI) * a;
 }
-const SUN_NIGHT = Object.freeze([-90, 60, -40]), SUN_OFF = SUN_NIGHT.slice();
 // ### Down in the garage the moon is replaced by the light of the strip lights: the same two lights (hemi and sun) turn white
 // ### and even, and the sun comes from almost straight above, so it lights the floor and the vehicles cast their shadows under
 // ### them, but it never falls across the walls in bright wedges. GARAGE_LIGHT.k is how far it has gone (1 in the garage); on
@@ -997,7 +1056,7 @@ function riverMaterial(){
   return new THREE.ShaderMaterial({
     uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), {
       time: { value: 0 }, top: U.top, mid: U.mid, horizon: U.horizon, dawn: U.dawn, dawnCol: U.dawnCol, dawnDir: U.dawnDir,
-      moonDir: { value: new THREE.Vector3(...SUN_OFF).normalize() }, deep: { value: C(0x020a12) }, lamp: { value: C(0xffb46a) }
+      clouds: U.clouds, moonDir: U.moonDir, deep: { value: C(0x020a12) }, lamp: { value: C(0xffb46a) }
     }),
     fog: true,
     vertexShader: `
@@ -1028,12 +1087,7 @@ function riverMaterial(){
       float h1(float n){ return fract(sin(n * 91.345) * 43758.5453); }
       // the slope of one wave at w: d its direction, L its wavelength, s its steepness
       vec2 slope(vec2 w, vec2 d, float L, float s){ float k = 6.2831853 / L, c = sqrt(9.8 / k); return d * s * cos(k * (dot(d, w) - c * time)); }
-      vec3 skyAt(vec3 r){
-        float t = max(r.y, 0.0);
-        vec3 c = mix(horizon, mid, smoothstep(0.02, 0.22, t)); c = mix(c, top, smoothstep(0.22, 0.75, t));
-        float g = pow(max(dot(r, dawnDir), 0.0), 4.0);
-        return c + dawn * dawnCol * (0.15 + 0.85 * g) * (1.0 - smoothstep(-0.02, 0.45, t));
-      }
+      ${atmosphere}
       void main(){
         vec2 w = vW.xz;
         float dist = length(cameraPosition - vW), calm = smoothstep(157.0, 175.0, vW.z), fine = calm / (1.0 + dist * 0.025);
@@ -3638,7 +3692,7 @@ function loadRider(){
 }
 (function buildPlayerModels(){
   const mk = (geo, mat, parent) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; parent.add(m); return m; };
-  const paintMat = (hex, rough, metal) => { const m = new THREE.MeshPhysicalMaterial({ color: hex, roughness: rough, metalness: metal, clearcoat: 1, clearcoatRoughness: 0.05 }); m.userData.env = 1.15; m.onBeforeCompile = dentShader; return m; };
+  const paintMat = (hex, rough, metal) => { const m = new THREE.MeshPhysicalMaterial({ color: hex, roughness: rough, metalness: metal, clearcoat: 1, clearcoatRoughness: 0.05 }); m.userData.env = 1.48; m.onBeforeCompile = dentShader; return m; };
   // Parts that appear (or, with gone, disappear) from a damage stage up; each returns its mesh
   const hinged = (list, stage, geo, mat, parent, pos, rot) => { const m = mk(geo, mat, parent); if (pos) m.position.set(pos[0], pos[1], pos[2]); if (rot) m.rotation.set(rot[0], rot[1], rot[2]); m.visible = false; list.push({ stage, m, show: true }); return m; };
   const gone = (list, stage, m) => list.push({ stage, m, show: false });
