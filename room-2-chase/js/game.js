@@ -1157,12 +1157,12 @@ function drawReflections(){
   rearSize.value.set(bike ? 0 : truck ? .86 : .58, bike ? 1.18 : truck ? 3.26 : 2.41,
     hall ? 0 : brakeLights.on ? 1.25 : .32, car.y);
   R.weight.value=0;
-  if (COARSE || gfx!=='ultra' || quality.level>1 || camera.position.y<y+.08 ||
+  if (gfx!=='ultra' || quality.level>(COARSE ? 0 : 1) || camera.position.y<y+.08 ||
       (hall && camera.position.z>Core.GARAGE.z1) || (!hall && Math.abs(car.y)>1.2)) return;
   const floor=wetSurfaces.get(hall);
   if (!floor) return;
   if (!R.target){
-    R.target=new THREE.WebGLRenderTarget(640,360,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+    R.target=new THREE.WebGLRenderTarget(COARSE ? 384 : 640,COARSE ? 216 : 360,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
     R.map.value=R.target.texture;
   }
   const cam=R.camera;
@@ -1636,7 +1636,7 @@ function buildCity(){
   // ### has one height, as the plan of 1758 wanted, with stone corners between the houses, a cornice, and dormers in the roof.
   function block(cx, cz, o){
     o = o || {};
-    const detail = o.detail && !COARSE; // phones get the same houses with painted slabs only
+    const detail = o.detail && (!COARSE || (navigator.hardwareConcurrency || 0) >= 8);
     const x0 = o.x0 !== undefined ? o.x0 : cx - 13.5, x1 = o.x1 !== undefined ? o.x1 : cx + 13.5, z0 = cz - 13.5, z1 = cz + 13.5;
     const pickFloors = rng(), floors = o.floors || (pickFloors < 0.25 ? 3 : pickFloors < 0.8 ? 4 : 5);
     const ground = o.ground || GROUND, baseY = 0.18 + ground + 0.3, top = baseY + floors * FLOOR, lime = C(0xe7e1d2);
@@ -2065,18 +2065,66 @@ function buildCity(){
     shp.lineTo(15, 0); shp.lineTo(15, 24); shp.lineTo(-15, 24); shp.closePath();
     const body = new THREE.ExtrudeGeometry(shp, { depth: 6, bevelEnabled: false, curveSegments: 20 }); body.translate(0, 0, z0);
     const zm = z0 + 3, zF = z0 + 6.2;
-    const extra = [boxG(31.4, 0.9, 7.2, 0, 18.1, zm), boxG(31.8, 0.9, 7.6, 0, 24.3, zm), boxG(18, 3.2, 5, 0, 26.2, zm), boxG(9, 2.4, 3.6, 0, 29, zm), boxG(1.6, 4.4, 1.3, 0, 32.4, zm), boxG(5.6, 0.5, 0.7, 0, 33.2, zm)];
+    const extra = [boxG(31.4, 0.9, 7.2, 0, 18.1, zm), boxG(31.8, 0.9, 7.6, 0, 24.3, zm), boxG(18, 3.2, 5, 0, 26.2, zm), boxG(9, 2.4, 3.6, 0, 29, zm)];
     for (const sx of [-1, 1]) for (const dz of [0, 1]) for (const x of [8.4, 13.4]){
       const c = new THREE.CylinderGeometry(0.62, 0.72, 14.4, 12); c.translate(sx * x, 9.4, dz ? zF : z0 - 0.4); extra.push(c);
       extra.push(boxG(1.8, 2.2, 1.8, sx * x, 1.1, dz ? zF : z0 - 0.4));
     }
-    const arch = new THREE.Mesh(mergeGeos([body, ...extra]), stone);
+    // Separate the recessed stonework from the projecting cornices and carved voussoirs.
+    // The clock surrounds are metal, separate from the limestone.
+    const relief = [], bronze = [];
+    const oval = (x,y,z,w,h,d) => new THREE.SphereGeometry(1,12,8).scale(w,h,d).translate(x,y,z);
+    for (const sd of [-1,1]){
+      const face=zm+sd*3;
+      for (const [y,w,h,d] of [[2.2,2,.25,2],[2.5,1.66,.25,1.66],[16.4,1.7,.45,1.7],[16.86,2,.5,2],[17.25,2.2,.28,2.2]]){
+        for (const x of [-13.4,-8.4,8.4,13.4]) relief.push(boxG(w,h,d,x,y,face+sd*.3));
+      }
+      for (const y of [17.6,18.64,23.72,24.9]){
+        relief.push(boxG(32,.18,.7,0,y,face+sd*.45));
+      }
+      for (let x=-15;x<=15;x+=.6) if (Math.abs(x)>2.35) relief.push(boxG(.32,.33,.5,x,23.46,face+sd*.25));
+      for (const r of [7.31,7.99]){
+        relief.push(new THREE.TorusGeometry(r,.115,6,56,Math.PI).translate(0,10.5,face+sd*.21));
+      }
+      for (let j=0;j<35;j++){
+        const a=(j+.5)*Math.PI/35, key=j===17;
+        relief.push(boxG(.655,key?1.38:.68,key?.8:.36,0,0,0).rotateZ(a-Math.PI/2)
+          .translate(7.64*Math.cos(a),10.5+7.64*Math.sin(a),face+sd*.1));
+      }
+      for (const sign of [-1,1]){
+        const x=sign*10.9;
+        for (let i=0;i<13;i++) relief.push(boxG(2.84,.93,.18,x,3.2+i,face+sd*.06));
+        for (const y of [4,11.4,15.8]) relief.push(boxG(3.2,.24,.64,x,y,face+sd*.27));
+        relief.push(oval(x,13.6,face,1.25,1.6,.38));
+        for (let i=-3;i<=3;i++) relief.push(boxG(.16,2.7,.43,x+i*.32,21,face+sd*.16));
+      }
+      for (const r of [1.71,1.86]) bronze.push(new THREE.TorusGeometry(r,.075,8,64).translate(0,21.53,face+sd*.24));
+    }
+    // Draped stone figures on the attic, with the central figure holding two wreaths.
+    for (const s of [-1,0,1]){
+      const x=s*5, y=s?27.8:30.2, h=s?3.7:4.7;
+      relief.push(new THREE.CylinderGeometry(.48,1.15,h*.66,14).translate(x,y+h*.33,zm),
+        oval(x,y+h*.68,zm,.89,h*.21,.65),oval(x,y+h*.95,zm,.45,.6,.48));
+      for (const side of [-1,1]){
+        const end=x+side*(s?1.23:2.55), high=y+h*(s?.49:.82);
+        relief.push(limb([x+side*.56,y+h*.76,zm],[end,high,zm+.27],.34,.2,9));
+        if (!s) relief.push(new THREE.TorusGeometry(.61,.13,7,18).translate(end,high-.48,zm+.27));
+      }
+    }
+    const trim=STONE.mat(0xffefd6,0x805124,true);
+    trim.bumpMap=paleAshlar; trim.bumpScale=.07;
+    grp.add(new THREE.Mesh(STONE.bond(mergeGeos(relief)),trim),
+      new THREE.Mesh(mergeGeos(bronze),new THREE.MeshStandardMaterial({color:0x59402a,roughness:.36,metalness:.65})));
+    const block=STONE.mat(0xead8b9,0x583219,true);
+    block.bumpMap=paleAshlar; block.bumpScale=.12;
+    const arch = new THREE.Mesh(STONE.bond(mergeGeos([body, ...extra])), block);
     arch.castShadow = true; arch.receiveShadow = true; grp.add(arch);
     // inscription and clock, painted once and shown on both faces
     const c = document.createElement('canvas'); c.width = 512; c.height = 256;
     const g = c.getContext('2d');
-    g.fillStyle = '#d6ccb4'; g.fillRect(0, 0, 512, 256);
-    g.fillStyle = '#2d2a24'; g.font = '700 30px Georgia, serif'; g.textAlign = 'center'; g.fillText('VIRTVTIBVS MAIORVM', 256, 232);
+    // Keep the masonry visible between the clock and the lettering.
+    g.shadowColor='#432812'; g.shadowBlur=2;
+    g.fillStyle = '#2d2a24'; g.font = '700 30px Georgia, serif'; g.textAlign = 'center'; g.fillText('VIRTVTIBVS MAIORVM', 256, 226);
     g.fillStyle = '#fff4d8'; g.beginPath(); g.arc(256, 96, 88, 0, Math.PI * 2); g.fill();
     g.strokeStyle = '#2d2a24'; g.lineWidth = 7; g.stroke();
     g.lineCap = 'round';
@@ -2084,9 +2132,9 @@ function buildCity(){
     const hand = (a, l, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(256, 96); g.lineTo(256 + Math.sin(a) * l, 96 - Math.cos(a) * l); g.stroke(); };
     hand(2.5 / 12 * Math.PI * 2, 46, 9); hand(Math.PI, 68, 6);
     const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = ANISO;
-    const plate = new THREE.MeshBasicMaterial({ map: tex });
+    const plate = new THREE.MeshBasicMaterial({ map: tex, alphaTest:.42 });
     for (const [pz, rot] of [[z0 + 6.03, 0], [z0 - 0.03, Math.PI]]){
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), plate);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 4.8), plate);
       m.position.set(0, 21, pz); m.rotation.y = rot; grp.add(m);
     }
     for (const sx of [-1, 1]){
@@ -2284,8 +2332,10 @@ function buildCity(){
     const w = 12 + Math.floor(rng() * 4) * 3, d = 12 + Math.floor(rng() * 4) * 3, h = (3 + Math.floor(rng() * 3)) * FLOOR;
     const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].map(([sx, sz]) => hillSurf(x + sx * w / 2, z + sz * d / 2)), base = Math.max(...corners), low = Math.min(...corners);
     const style = rng() < 0.88 ? 'pombal' : 'tileB';
-    facade(style, x - w / 2, x + w / 2, low - 3, base + h, z - d / 2, z + d / 2, pick(style).multiplyScalar(0.85));
-    hipRoof(x - w / 2, x + w / 2, base + h, z - d / 2, z + d / 2, 3, roofTile());
+    const tint = pick(style).multiplyScalar(0.85), roof = roofTile();
+    if (Math.abs(x-300)<49+w/2 && Math.abs(z+115)<36+d/2) continue;
+    facade(style, x - w / 2, x + w / 2, low - 3, base + h, z - d / 2, z + d / 2, tint);
+    hipRoof(x - w / 2, x + w / 2, base + h, z - d / 2, z + d / 2, 3, roof);
     hillLots.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2]);
   }
   // Houses climbing the hills, so the slopes are not empty at night
@@ -2296,8 +2346,10 @@ function buildCity(){
     // the foundations reach below the lowest corner of the plot, so no house hangs over a steep slope
     const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].map(([sx, sz]) => hillSurf(x + sx * w / 2, z + sz * d / 2)), base = Math.max(...corners), low = Math.min(...corners);
     const style = rng() < 0.88 ? 'pombal' : 'tileG';
-    facade(style, x - w / 2, x + w / 2, low - 3, base + h, z - d / 2, z + d / 2, pick(style).multiplyScalar(0.85));
-    hipRoof(x - w / 2, x + w / 2, base + h, z - d / 2, z + d / 2, 2.6, roofTile());
+    const tint = pick(style).multiplyScalar(0.85), roof = roofTile();
+    if (Math.abs(x-300)<49+w/2 && Math.abs(z+115)<36+d/2) continue;
+    facade(style, x - w / 2, x + w / 2, low - 3, base + h, z - d / 2, z + d / 2, tint);
+    hipRoof(x - w / 2, x + w / 2, base + h, z - d / 2, z + d / 2, 2.6, roof);
     hillLots.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2]);
   }
   // ### Lisbon's hills are built up almost to the top: rows of houses step up the slopes that face the city, with gardens and
@@ -2349,6 +2401,15 @@ function buildCity(){
         if (y > 1 && kind !== 'built') more.push({ x, z, y, s, rot, v });
       }
       gardenTrees.push(...more);
+      // The wooded skirt below São Jorge leaves a clear approach to the west gate.
+      const grove=mulberry32(1327);
+      for (let k=0;k<110;k++){
+        const west=k<62;
+        const x=west ? 249-grove()*7 : 248+grove()*96;
+        const z=west ? -154+grove()*78 : -78+grove()*7;
+        if ((west && Math.abs(z+115)<6) || !free(x-1,x+1,z-1,z+1)) continue;
+        gardenTrees.push({x,z,y:hillSurf(x,z),s:1.15+grove()*.75,rot:grove()*6.28,v:grove()});
+      }
     }
     const broad = gardenTrees.filter(o => o.v >= 0.32), slim = gardenTrees.filter(o => o.v < 0.32);
     const placeG = (o, dm) => { dm.position.set(o.x, o.y - 0.3, o.z); dm.rotation.set(0, o.rot, 0); dm.scale.setScalar(o.s); };
@@ -2507,7 +2568,24 @@ function buildCity(){
     crenel(wallG, kx - kw, kx + kw, cz - kd, cz + kd, ktop, 1.5);
     for (const [tx, tz] of [[-kw, -kd], [kw, -kd], [-kw, kd], [kw, kd], [0, kd], [0, -kd]]) tower(10 + tx, tz, 3.4, ktop + 6);
     tower(10 - kw + 5, 0, 4.4, ktop + 13);
+    // Broken pools of amber light along the curtain, fading into the upper battlements.
     const stoneA = STONE.mat(0xf2d3a2, 0x8a6836), stoneB = STONE.mat(0xfbe0b4, 0x9a743c);
+    for (const mat of [stoneA,stoneB]){
+      mat.fog=false; mat.bumpMap=ashlar; mat.bumpScale=.24;
+      mat.onBeforeCompile=shader=>{
+        shader.vertexShader='varying vec3 castlePos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\n castlePos=position;');
+        shader.fragmentShader='varying vec3 castlePos;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+          #include <emissivemap_fragment>
+          vec2 offset=castlePos.xz-vec2(300.,-115.);
+          float along=abs(offset.x)/40.>abs(offset.y)/28. ? offset.y/8. : offset.x/12.;
+          float altitude=castlePos.y-${b.toFixed(3)};
+          float light=exp(-pow(abs(fract(along+.5)-.5)*2.65,2.));
+          float edge=smoothstep(-3.,6.,altitude)*(1.-.7*smoothstep(12.,27.,altitude));
+          totalEmissiveRadiance*=vec3(1.,.68,.37)*(.48+edge*(1.9+light*4.4));
+        `);
+      };
+    }
     grp.add(new THREE.Mesh(STONE.bond(mergeGeos(wallG)), stoneA), new THREE.Mesh(STONE.bond(mergeGeos(towerG)), stoneB), new THREE.Mesh(STONE.bond(mergeGeos(capG)), STONE.mat(0xfff0d0, 0xa88048)));
     grp.add(new THREE.Mesh(mergeGeos(slits), new THREE.MeshBasicMaterial({ color: 0x1a1108, side: THREE.DoubleSide, fog: false })));
     // the flag of Portugal on the keep: a green hoist and a red fly
@@ -2823,7 +2901,17 @@ function buildCity(){
     const cableY = x => Math.abs(x) <= TX ? 46.5 + 65.5 * (x / TX) ** 2 : 112 - (Math.abs(x) - TX) / (HALF - TX) * 66 - Math.sin(Math.PI * (Math.abs(x) - TX) / (HALF - TX)) * 5;
     const steel = [], concrete = [];
     for (const tx of [-TX, TX]){
-      for (const z of [-CZ, CZ]) steel.push(limb([tx, 0, z], [tx, 116, z], 3.0, 2.2, 8));
+      // Box-section towers, projecting flanges and gussets at the portal beams.
+      for (const z of [-CZ,CZ]){
+        steel.push(boxG(4.5,116,4.1,tx,58,z));
+        for (const s of [-1,1]){
+          steel.push(boxG(.25,116,4.55,tx+s*2.26,58,z));
+          for (const y of [29,70,92,113]){
+            steel.push(bar([tx+s*1.85,y-6,z],[tx+s*1.85,y,z*.41],.54));
+          }
+        }
+        for (let y=8;y<116;y+=8) steel.push(boxG(4.95,.28,4.5,tx,y,z));
+      }
       for (const [y, h] of [[29, 4], [70, 3.5], [92, 3.5], [113, 3]]) steel.push(boxG(4.5, h, 2 * CZ + 3, tx, y, 0));
       concrete.push(boxG(16, 7, 2 * CZ + 10, tx, 1.5, 0));
     }
@@ -2888,6 +2976,14 @@ function buildCity(){
     const deckRails = new THREE.Mesh(mergeGeos(rails.concat(posts)), new THREE.MeshStandardMaterial({ color: 0x8e3a26, roughness: 0.5, metalness: 0.4 }));
     bridge.add(deckRoad, deckLines, barrier, deckRails);
     CITY.bridge = bridge;
+    // Cable lights stay visible across the Tagus even when the hangers are subpixel.
+    const bulbs=[];
+    for (const z of [-CZ,CZ]) for (let x=-HALF;x<=HALF;x+=10){
+      const y=cableY(x);
+      bulbs.push(new THREE.SphereGeometry(.31,6,4).translate(x,y+.66,z));
+      lamps.push(x,y+.77,z);
+    }
+    bridge.add(new THREE.Mesh(mergeGeos(bulbs),new THREE.MeshBasicMaterial({color:0xffdeb0,fog:false})));
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lamps, 3));
     bridge.add(new THREE.Points(lg, new THREE.PointsMaterial({ map: glowTexture, color: 0xffcf8c, size: 5, sizeAttenuation: true, transparent: true, opacity: LAMP_HALO, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
     const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute([-TX, 116.5, -CZ, -TX, 116.5, CZ, TX, 116.5, -CZ, TX, 116.5, CZ, -TX, 70, -CZ - 1.6, TX, 70, CZ + 1.6], 3));
@@ -3043,7 +3139,7 @@ function buildCity(){
   };
   strip(trackBed, 0, 1.15, 0.012, bedCol);
   for (const side of [-.72,.72]){
-    strip(marks,side,.15,.03,grooveCol);
+    strip(marks, side, .15, .03, grooveCol);
     strip(rails,side,.075,.045,railCol);
   }
   // ### Contact wire follows the same straight runs and corner arcs as the trams.
@@ -9927,7 +10023,7 @@ function updatePickups(dt, live){
 // ---------- Graphics quality & post-processing (bloom, multisampling) ----------
 // ### Ultra renders through an EffectComposer: multisampled scene -> UnrealBloom (glow) -> gamma correction.
 // ### Balanced renders directly at lower resolution with smaller shadows. The choice is stored in localStorage.
-const GFX = { ultra: { ratio: 2, shadow: 4096, post: true }, balanced: { ratio: 1.25, shadow: 2048, post: false } };
+const GFX = { ultra: { ratio: COARSE ? 1.5 : 2, shadow: 4096, post: true }, balanced: { ratio: 1.25, shadow: 2048, post: false } };
 let gfx = COARSE ? 'balanced' : 'ultra';
 { const g = readStore('shard-heist-gfx'); if (g && Object.hasOwn(GFX, g)) gfx = g; }
 let composer = null, fxaaPass = null;
@@ -9939,7 +10035,7 @@ function buildComposer(){
     const half = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
     const opts = { format: THREE.RGBAFormat, type: half ? THREE.HalfFloatType : THREE.UnsignedByteType };
     let rt;
-    if (renderer.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget){ rt = new THREE.WebGLMultisampleRenderTarget(size.x, size.y, opts); rt.samples = 4; }
+    if (renderer.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget){ rt = new THREE.WebGLMultisampleRenderTarget(size.x, size.y, opts); rt.samples = COARSE ? 2 : 4; }
     else rt = new THREE.WebGLRenderTarget(size.x, size.y, opts);
     const c = new THREE.EffectComposer(renderer, rt);
     // without a depth texture three.js gives a multisampled target only 16 bits of depth, too few for details on far facades
