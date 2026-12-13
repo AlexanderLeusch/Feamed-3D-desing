@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- ### SECURITY: the start page runs no script at all and loads only the room 2 stylesheet, its fonts and its own pictures from this site. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Framed: One Night in Lisbon</title>
+<meta name="description" content="A two-room browser game: escape from a prison washroom, then a police chase through Lisbon.">
+<link rel="icon" href="data:,">
+<!-- the start page shares room 2's design system (and its fonts); its own files are only the pictures in start/ -->
+<link rel="stylesheet" href="room-2-chase/styles.css">
+</head>
+<body class="start home">
+<!-- ### START PAGE: the name of the game, one way in ("Start the game" opens the heist page, where both rooms are played in one go)
+     ### and a look into the game: four pictures of the real game on a surveillance monitor, which take turns (CSS only). -->
+<main class="start-wrap">
+  <header class="start-head">
+    <div class="eyebrow">Nova SBE · Introduction to Programming · Team project</div>
+    <h1 class="m-logo">Framed<em class="sub">One night in Lisbon</em></h1>
+    <p>April 2012: the Starfall necklace vanishes from Lisbon's naval museum. You were the detective on the case, until the trail ended at your own door. Now you are inmate 4471, and someone framed you.</p>
+    <a class="start-heist" href="heist/">Start the game <i aria-hidden="true">→</i></a>
+    <ul class="start-facts" aria-label="What happens in the game">
+      <li><b>01</b>Break out of Cell Block D</li>
+      <li><b>02</b>Take the tunnel to the garage</li>
+      <li><b>03</b>Outrun the police through Lisbon</li>
+    </ul>
+  </header>
+  <figure class="peek">
+    <div class="peek-screen">
+      <img src="start/peek-1.jpg" width="1600" height="900" alt="Room 1: the guard at the door of the prison washroom.">
+      <img src="start/peek-2.jpg" width="1600" height="900" alt="Room 1: the washroom of Cell Block D, seen through the eyes of inmate 4471.">
+      <img src="start/peek-3.jpg" width="1600" height="900" alt="Room 2: the garage under the Baixa, with a car, a motorcycle and a truck to choose from.">
+      <img src="start/peek-4.jpg" width="1600" height="900" alt="Room 2: the car races through a street of Lisbon at night, the police behind it.">
+    </div>
+    <figcaption class="peek-cap">
+      <span class="peek-rec" aria-hidden="true"><i></i>Rec</span>
+      <span class="peek-lines">
+        <span><b>Cam 01</b>Cell Block D · the guard leaves</span>
+        <span><b>Cam 02</b>Cell Block D · ten minutes</span>
+        <span><b>Cam 03</b>Lock-up garage · 02:30</span>
+        <span><b>Cam 04</b>Baixa · the chase</span>
+      </span>
+    </figcaption>
+  </figure>
+  <p class="start-foot">Source code, tests and the rules: <a href="https://github.com/AlexanderLeusch/framed-one-night-in-lisbon">github.com/AlexanderLeusch/framed-one-night-in-lisbon</a></p>
+</main>
+</body>
+</html>

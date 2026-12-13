@@ -1,0 +1,34 @@
+/* The heist page: the driver name before the heist, then the two rooms in frames that fill the window. */
+.heist-who{display:grid;gap:14px;max-width:640px}
+.heist-who .acc p{font-size:14px}
+.heist-wait{margin:0;font-family:var(--f-mono);font-size:13px;color:var(--muted)}
+.heist-msg{margin:0;font-family:var(--f-mono);font-size:13px;line-height:1.5;color:var(--muted)}
+.heist-msg.bad{color:var(--stop)}
+.heist-go{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:20px}
+.heist-go .btn{font-size:20px;padding:14px 24px}
+.heist-noscript{max-width:640px;margin:0 auto;padding:0 20px 40px;font-family:var(--f-body);color:var(--muted)}
+.heist-noscript a{color:var(--ink)}
+/* the rooms: both frames fill the window; room 2 lies under room 1 and is not drawn until it is shown */
+#rooms{position:fixed;inset:0;background:#07090d}
+#rooms[hidden]{display:none}
+#rooms iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+#rooms iframe.under{visibility:hidden}
+body.heist-page.playing{overflow:hidden}
+/* the heist leaderboard: under the driver name on a narrow window, beside it on a wide one, so it is seen without scrolling */
+.heist-board{display:grid;gap:14px;align-content:start;max-width:640px}
+.heist-board .lb{align-content:start}
+@media (min-width:1080px){
+  .heist-page .start-wrap{max-width:1180px;grid-template-columns:minmax(0,1fr) minmax(340px,420px);column-gap:40px;align-items:start}
+  .heist-page .start-wrap>*{grid-column:1}
+  .heist-page .heist-board{grid-column:2;grid-row:1 / span 3;padding-top:clamp(0px,6vw,64px)}
+}
+/* the loading bar: the whole game is loaded behind this page, both rooms in their frames, out of sight */
+.heist-load{display:grid;gap:8px}
+.heist-load[hidden]{display:none}
+.heist-load progress{appearance:none;-webkit-appearance:none;width:100%;height:8px;border:0;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.1)}
+.heist-load progress::-webkit-progress-bar{background:rgba(255,255,255,.1)}
+.heist-load progress::-webkit-progress-value{background:var(--spark);transition:width .4s}
+.heist-load progress::-moz-progress-bar{background:var(--spark)}
+.heist-load p{margin:0;font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.heist-load.done p{color:var(--spark)}
+#rooms.behind{visibility:hidden}
