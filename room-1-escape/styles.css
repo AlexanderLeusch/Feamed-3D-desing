@@ -268,3 +268,13 @@ button.bs-cell:not(:disabled):hover{background:rgba(255,122,26,.35)}
 #leave::after{content:"Your eyes adjust to the light";position:absolute;left:0;right:0;bottom:12vh;text-align:center;font-family:var(--f-mono);font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:#fff3d6;text-shadow:0 0 10px #000,0 0 3px #000;animation:glare-breathe 1.5s ease-in-out infinite alternate}
 @keyframes glare-breathe{from{opacity:.25}to{opacity:.9}}
 @media (prefers-reduced-motion:reduce){#leave::after{animation:none;opacity:.8}}
+
+@media (pointer:coarse){
+  .card{max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overscroll-behavior:contain}
+  .card button{min-height:44px}
+  .card input[type=text]{min-height:44px;font-size:16px}
+}
+@media (pointer:coarse) and (max-height:520px){
+  .card{gap:10px;padding:14px 20px}
+  .card h1{font-size:40px}
+}
