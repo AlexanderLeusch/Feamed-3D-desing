@@ -32,6 +32,19 @@ body.heist-page.playing{overflow:hidden}
 .heist-load p{margin:0;font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .heist-load.done p{color:var(--spark)}
 #rooms.behind{visibility:hidden}
+.phone-tools{display:none}
+@media (orientation:landscape){
+  #phoneTip:has(span){display:none}
+}
+@media (any-pointer:coarse){
+  .phone-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .phone-tools button{cursor:pointer;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:24px;color:var(--spark);background:#091724;font:600 14px var(--f-body)}
+  .phone-tools p{flex-basis:100%;margin:0;color:var(--muted);font:14px/1.45 var(--f-body)}
+  .phone-tools #installGuide{color:var(--ink);padding:12px;background:#0d1a26;border-radius:12px}
+  .heist-go small{display:none}
+  #rooms{top:env(safe-area-inset-top);right:env(safe-area-inset-right);bottom:env(safe-area-inset-bottom);left:env(safe-area-inset-left)}
+  body.heist-page.playing{overscroll-behavior:none;background:#07090d}
+}
 @media (max-width:1079px){
   .heist-who,.heist-board{gap:10px}
   .heist-go{margin-top:12px}
